@@ -16,6 +16,16 @@ describe('audit log', () => {
     expect(JSON.parse(lines[1])).toMatchObject({ event: 'deny', scope: 's' });
   });
 
+  it('keeps write order for entries written in the same millisecond', async () => {
+    const log = new AuditLog(new MemoryStore());
+    const events = ['call', 'propose', 'reject', 'call', 'deny', 'call'] as const;
+    const written = [];
+    for (const event of events) written.push(await log.append({ event, clientId: 'c1', result: { status: 'ok' } }));
+    const entries = await log.entries();
+    expect(entries.map((e) => e.id)).toEqual(written.map((e) => e.id));
+    expect(entries.map((e) => e.event)).toEqual([...events]);
+  });
+
   it('hashes payloads independently of key order', async () => {
     expect(await hashPayload({ a: 1, b: { c: 2 } })).toBe(await hashPayload({ b: { c: 2 }, a: 1 }));
     expect(await hashPayload({ a: 1 })).not.toBe(await hashPayload({ a: 2 }));

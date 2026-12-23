@@ -24,12 +24,19 @@ export interface AuditEntry {
 }
 
 export class AuditLog {
+  /** Per-instance sequence so entries written in the same millisecond keep their write order. */
+  private seq = 0;
+
   constructor(private store: Store) {}
 
   async append(entry: Omit<AuditEntry, 'id' | 'ts'>): Promise<AuditEntry> {
     const full: AuditEntry = { id: newId(), ts: new Date().toISOString(), ...entry };
-    // Timestamp first so KV returns entries in order; id second so two entries in the same millisecond never collide.
-    await this.store.put(`audit:${full.ts}:${full.id}`, full);
+    // Timestamp first so KV returns entries in time order; a zero-padded sequence next so two entries
+    // from this instance in the same millisecond keep their write order; id last so keys never collide.
+    // Entries from different isolates in the same millisecond have no defined order, which KV
+    // (eventually consistent, no transactions) could not guarantee anyway.
+    const seq = String(this.seq++).padStart(6, '0');
+    await this.store.put(`audit:${full.ts}:${seq}:${full.id}`, full);
     return full;
   }
 
