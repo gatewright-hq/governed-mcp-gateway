@@ -9,7 +9,7 @@ It runs on the Cloudflare Workers free tier, or on plain Node for a local demo. 
 - **A mock X12 EDI feed** (the headline). Inbound 850 purchase orders, 810 invoices and 856 ship notices from trading partners, parsed by a small hand-written X12 parser that detects separators from the ISA envelope. Read tools for each document type, a three-way match tool that finds invoice exceptions against the order and the ship notice, and two write tools, `draft_997` and `send_997`, that only act once approved. Four real-looking interchanges ship as fixtures.
 - **A mock ERP** (orders, credit memos) showing the same controls on a plain REST API.
 
-This is a reference implementation, kept deliberately small (about 1,800 lines of TypeScript) so it can be read in an afternoon and adapted to a real system in days. MIT licensed, by [Gatewright](https://github.com/gatewright).
+This is a reference implementation, kept deliberately small (about 1,800 lines of TypeScript) so it can be read in an afternoon and adapted to a real system in days. MIT licensed, by [Gatewright](https://github.com/gatewright-hq).
 
 ## What you get
 
@@ -29,7 +29,7 @@ This is a reference implementation, kept deliberately small (about 1,800 lines o
 Requirements: Node 20 or newer.
 
 ```bash
-git clone https://github.com/gatewright/governed-mcp-gateway
+git clone https://github.com/gatewright-hq/governed-mcp-gateway
 cd governed-mcp-gateway
 npm install
 npm run dev
