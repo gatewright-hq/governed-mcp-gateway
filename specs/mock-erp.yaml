@@ -1,0 +1,107 @@
+openapi: 3.0.3
+info:
+  title: Mock ERP
+  version: 1.0.0
+  description: Sales orders and credit memos. A stand-in for NetSuite, SAP, Dynamics or a custom ERP.
+servers:
+  - url: http://mock.erp
+paths:
+  /orders:
+    get:
+      operationId: listOrders
+      summary: List sales orders, optionally filtered by status
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [open, shipped, invoiced, cancelled]
+      responses:
+        '200':
+          description: Orders
+  /orders/{orderId}:
+    parameters:
+      - name: orderId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getOrder
+      summary: Get one sales order with its lines
+      responses:
+        '200':
+          description: Order
+    patch:
+      operationId: updateOrder
+      summary: Update an order's status or notes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderUpdate'
+      responses:
+        '200':
+          description: Updated order
+  /credit-memos:
+    get:
+      operationId: listCreditMemos
+      summary: List credit memos, optionally for one order
+      parameters:
+        - name: orderId
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Credit memos
+    post:
+      operationId: createCreditMemo
+      summary: Create a draft credit memo against an order
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreditMemoCreate'
+      responses:
+        '201':
+          description: Created
+  /credit-memos/{creditMemoId}:
+    get:
+      operationId: getCreditMemo
+      summary: Get one credit memo
+      parameters:
+        - name: creditMemoId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Credit memo
+components:
+  schemas:
+    OrderUpdate:
+      type: object
+      description: Fields that may change on an order
+      properties:
+        status:
+          type: string
+          enum: [open, shipped, invoiced, cancelled]
+        notes:
+          type: string
+    CreditMemoCreate:
+      type: object
+      required: [orderId, amount]
+      properties:
+        orderId:
+          type: string
+        amount:
+          type: number
+          description: Credit amount in the order's currency
+        reason:
+          type: string

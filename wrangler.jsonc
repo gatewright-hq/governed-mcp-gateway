@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "governed-mcp-gateway",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "rules": [{ "type": "Text", "globs": ["**/*.yaml"], "fallthrough": true }],
+  // Two KV namespaces: one the OAuth library owns, one for approvals + audit + mock state.
+  // `wrangler dev` emulates both locally. For deployment, create them and paste the ids:
+  //   npx wrangler kv namespace create OAUTH_KV
+  //   npx wrangler kv namespace create GATEWAY_KV
+  "kv_namespaces": [
+    { "binding": "OAUTH_KV", "id": "replace-with-oauth-kv-id" },
+    { "binding": "GATEWAY_KV", "id": "replace-with-gateway-kv-id" }
+  ],
+  "vars": {
+    // Public origin of this Worker. Used as the OAuth issuer and MCP resource id.
+    // Set to https://<name>.<account>.workers.dev after `wrangler deploy`.
+    "PUBLIC_URL": "http://localhost:8787"
+  },
+  "observability": { "enabled": true }
+}

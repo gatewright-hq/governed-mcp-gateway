@@ -1,0 +1,29 @@
+{
+  "$comment": "One adapter per upstream system. scopes: operationId -> scope string. Unlisted operations fall back to defaultScopes, then <name>:read / <name>:write.",
+  "adapters": [
+    {
+      "name": "erp",
+      "spec": "specs/mock-erp.yaml",
+      "upstream": "mock://erp",
+      "scopes": {
+        "listOrders": "orders:read",
+        "getOrder": "orders:read",
+        "updateOrder": "orders:propose",
+        "listCreditMemos": "credits:read",
+        "getCreditMemo": "credits:read",
+        "createCreditMemo": "credits:propose"
+      }
+    },
+    {
+      "name": "edi",
+      "spec": "specs/mock-edi.yaml",
+      "upstream": "mock://edi",
+      "scopes": {
+        "listTransactions": "edi:read",
+        "getTransaction": "edi:read",
+        "listAcknowledgements": "edi:read",
+        "acknowledgeTransaction": "edi:acknowledge"
+      }
+    }
+  ]
+}

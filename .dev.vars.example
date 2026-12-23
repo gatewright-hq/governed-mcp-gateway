@@ -1,0 +1,9 @@
+# Copied to .dev.vars by `npm run dev` if that file does not exist. Never commit .dev.vars.
+# Bearer token for the approve/reject/audit endpoints. In production: `npx wrangler secret put APPROVER_TOKEN`.
+APPROVER_TOKEN=dev-approver-token-change-me
+# Who the demo consent page signs in as. Replace the consent page with your own login for real use.
+DEMO_USER=demo-user
+# Node dev mode only (npm run dev:node): static bearer token that stands in for one agent's OAuth token.
+DEV_AGENT_TOKEN=dev-agent-token-change-me
+# Comma-separated scopes that token carries. Leave unset for every scope; drop one to see a 403.
+# DEV_AGENT_SCOPES=orders:read,credits:read,credits:propose,approvals:read

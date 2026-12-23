@@ -1,0 +1,74 @@
+openapi: 3.0.3
+info:
+  title: Mock X12 EDI feed
+  version: 1.0.0
+  description: Inbound 850 purchase orders and 810 invoices from trading partners, and outbound 997 acknowledgements.
+servers:
+  - url: http://mock.edi
+paths:
+  /transactions:
+    get:
+      operationId: listTransactions
+      summary: List inbound EDI transactions (850 purchase orders, 810 invoices)
+      parameters:
+        - name: type
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: ['850', '810']
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [received, acknowledged]
+      responses:
+        '200':
+          description: Transactions
+  /transactions/{transactionId}:
+    get:
+      operationId: getTransaction
+      summary: Get one transaction with the raw X12 and a parsed summary
+      parameters:
+        - name: transactionId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Transaction
+  /transactions/{transactionId}/acknowledge:
+    post:
+      operationId: acknowledgeTransaction
+      summary: Send a 997 functional acknowledgement to the trading partner
+      parameters:
+        - name: transactionId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum: [A, R]
+                  description: A = accepted, R = rejected
+                note:
+                  type: string
+      responses:
+        '201':
+          description: Acknowledgement sent
+  /acknowledgements:
+    get:
+      operationId: listAcknowledgements
+      summary: List 997 acknowledgements already sent
+      responses:
+        '200':
+          description: Acknowledgements
