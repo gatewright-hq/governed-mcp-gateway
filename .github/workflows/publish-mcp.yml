@@ -1,0 +1,16 @@
+# Publishes server.json to the official MCP registry. Run by hand after bumping "version".
+name: Publish to MCP registry
+on: workflow_dispatch
+permissions:
+  contents: read
+  id-token: write # proves to the registry that this repo's owner is publishing; no stored secret
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install mcp-publisher
+        run: curl -fsSL https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz | tar xz mcp-publisher
+      - run: ./mcp-publisher login github-oidc
+      - run: ./mcp-publisher publish

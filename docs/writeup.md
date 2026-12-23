@@ -1,7 +1,5 @@
 # Letting an agent read your EDI feed safely
 
-*Draft for dev.to. Repo: [LINK-TO-REPO]*
-
 Every B2B team is being asked the same question this year: can an AI agent watch our EDI feed? Read the 850s as they land, match the 810s to the orders and the 856s, flag exceptions, draft the 997s. The reasoning is easy for a model. What keeps EDI people up at night is one wrong tool call sending a rejection to a trading partner, or acknowledging a purchase order nobody checked.
 
 Most MCP servers you find today are thin wrappers: an API key in an environment variable, one tool per endpoint, nothing between the model and `POST /acknowledgements`. Fine for a weather API. Not fine for a VAN.
@@ -71,4 +69,4 @@ It is a reference, about 1,800 lines, not a product. The consent page has no log
 
 The point is the shape: reads through, writes proposed, draft and send as separate scopes, approval on a separate credential, everything logged. If the layer between your agent and your EDI feed does not look like that, it is worth asking why.
 
-Code, tests, fixtures and a deploy guide: [LINK-TO-REPO]. MIT licensed.
+Code, tests, fixtures and a deploy guide: [github.com/gatewright-hq/governed-mcp-gateway](https://github.com/gatewright-hq/governed-mcp-gateway). MIT licensed. A live instance over the mock data is at [governed-mcp-gateway.team-gatewright.workers.dev](https://governed-mcp-gateway.team-gatewright.workers.dev/); point an MCP client at `https://governed-mcp-gateway.team-gatewright.workers.dev/mcp`. Proposed writes stay pending there, because visitors do not hold the approver credential.

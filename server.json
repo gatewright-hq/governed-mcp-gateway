@@ -1,0 +1,10 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.gatewright-hq/governed-mcp-gateway",
+  "title": "Governed MCP Gateway",
+  "description": "OpenAPI and X12 EDI as MCP tools: OAuth, scopes, dry-run writes, approvals, audit. Mock data demo.",
+  "version": "0.1.0",
+  "websiteUrl": "https://gatewright-hq.github.io",
+  "repository": { "url": "https://github.com/gatewright-hq/governed-mcp-gateway", "source": "github" },
+  "remotes": [{ "type": "streamable-http", "url": "https://governed-mcp-gateway.team-gatewright.workers.dev/mcp" }]
+}

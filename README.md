@@ -11,6 +11,12 @@ It runs on the Cloudflare Workers free tier, or on plain Node for a local demo. 
 
 This is a reference implementation, kept deliberately small (about 1,800 lines of TypeScript) so it can be read in an afternoon and adapted to a real system in days. MIT licensed, by [Gatewright](https://github.com/gatewright-hq).
 
+## Live demo
+
+The gateway runs at [https://governed-mcp-gateway.team-gatewright.workers.dev](https://governed-mcp-gateway.team-gatewright.workers.dev/). Connect an MCP client that supports remote servers to `https://governed-mcp-gateway.team-gatewright.workers.dev/mcp` (Streamable HTTP), register through OAuth, and pick scopes on the consent page. Untick `edi:send` to see a `403`.
+
+All data behind it is mock data, shared by everyone who connects, so do not send anything real. Your proposed writes stay `pending_approval`: approving needs a credential that visitors do not have. To walk the whole loop including approval, run it locally as described below.
+
 ## What you get
 
 | Control | What it does |
