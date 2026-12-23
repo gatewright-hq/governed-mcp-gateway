@@ -11,6 +11,7 @@ import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import config from '../gateway.config.json';
 import type { GatewayConfig } from './config.js';
 import { Gateway, NotFound, type Principal } from './gateway.js';
+import { landingPage } from './landing.js';
 import { createMcpServer, SERVER_INFO } from './mcp.js';
 import { KVStore, MemoryStore, type Store } from './store.js';
 import { secretsMatch } from './util.js';
@@ -46,6 +47,8 @@ export function createApp(options: { store?: Store } = {}) {
     const g = gateway(c.env);
     await g.init();
     const base = c.env.PUBLIC_URL ?? new URL(c.req.url).origin;
+    c.header('Vary', 'Accept');
+    if (c.req.header('accept')?.includes('text/html')) return c.html(landingPage(base, g.tools()));
     return c.json({
       ...SERVER_INFO,
       mcp: `${base}/mcp`,

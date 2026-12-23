@@ -68,6 +68,16 @@ describe('HTTP surface', () => {
     expect(res.status).toBe(503);
   });
 
+  it('index is a readable page for browsers and lists every tool', async () => {
+    const { http } = harness();
+    const { tools } = (await (await http('/')).json()) as { tools: string[] };
+    const page = await http('/', { headers: { accept: 'text/html,application/xhtml+xml,*/*;q=0.8' } });
+    expect(page.headers.get('content-type')).toContain('text/html');
+    const html = await page.text();
+    expect(html).toContain('http://localhost:8787/mcp');
+    for (const tool of tools) expect(html).toContain(`<code>${tool.split(' ')[0]}</code>`);
+  });
+
   it('index lists endpoints and tools', async () => {
     const { http } = harness();
     const body = (await (await http('/')).json()) as { mcp: string; tools: string[] };
