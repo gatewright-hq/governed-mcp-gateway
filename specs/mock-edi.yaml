@@ -2,73 +2,127 @@ openapi: 3.0.3
 info:
   title: Mock X12 EDI feed
   version: 1.0.0
-  description: Inbound 850 purchase orders and 810 invoices from trading partners, and outbound 997 acknowledgements.
+  description: >-
+    Inbound 850 purchase orders, 810 invoices and 856 ship notices from trading partners,
+    997 acknowledgements both ways, and a three-way invoice match. Stands in for a VAN,
+    an AS2 gateway or a B2B integration platform's EDI API.
 servers:
   - url: http://mock.edi
 paths:
   /transactions:
     get:
-      operationId: listTransactions
-      summary: List inbound EDI transactions (850 purchase orders, 810 invoices)
+      operationId: list_transactions
+      summary: List inbound EDI interchanges (850 purchase orders, 810 invoices, 856 ship notices)
       parameters:
         - name: type
           in: query
-          required: false
-          schema:
-            type: string
-            enum: ['850', '810']
+          schema: { type: string, enum: ['850', '810', '856'] }
         - name: status
           in: query
-          required: false
-          schema:
-            type: string
-            enum: [received, acknowledged]
+          schema: { type: string, enum: [received, acknowledged] }
+        - name: partner
+          in: query
+          schema: { type: string, description: Trading partner id (ISA06) }
       responses:
-        '200':
-          description: Transactions
+        '200': { description: Transactions }
   /transactions/{transactionId}:
     get:
-      operationId: getTransaction
-      summary: Get one transaction with the raw X12 and a parsed summary
+      operationId: get_transaction
+      summary: Get one interchange with the raw X12, the envelope and a parsed summary of each transaction set
       parameters:
         - name: transactionId
           in: path
           required: true
-          schema:
-            type: string
+          schema: { type: string }
       responses:
-        '200':
-          description: Transaction
-  /transactions/{transactionId}/acknowledge:
-    post:
-      operationId: acknowledgeTransaction
-      summary: Send a 997 functional acknowledgement to the trading partner
+        '200': { description: Transaction }
+  /purchase-orders:
+    get:
+      operationId: list_purchase_orders
+      summary: List 850 purchase orders as parsed summaries (PO number, ship-to, lines, total)
       parameters:
-        - name: transactionId
+        - name: partner
+          in: query
+          schema: { type: string }
+      responses:
+        '200': { description: Purchase orders }
+  /invoices:
+    get:
+      operationId: list_invoices
+      summary: List 810 invoices as parsed summaries (invoice number, PO number, lines, total)
+      parameters:
+        - name: partner
+          in: query
+          schema: { type: string }
+      responses:
+        '200': { description: Invoices }
+  /ship-notices:
+    get:
+      operationId: list_ship_notices
+      summary: List 856 advance ship notices as parsed summaries (shipment id, carrier, orders and shipped items)
+      parameters:
+        - name: partner
+          in: query
+          schema: { type: string }
+      responses:
+        '200': { description: Ship notices }
+  /invoices/{invoiceNumber}/mismatches:
+    get:
+      operationId: find_invoice_mismatches
+      summary: Three-way match an 810 invoice's lines against its 850 purchase order and 856 ship notice; returns quantity, price and missing-line exceptions
+      parameters:
+        - name: invoiceNumber
           in: path
           required: true
-          schema:
-            type: string
+          schema: { type: string, description: 'Invoice number from BIG02, e.g. INV-90331' }
+      responses:
+        '200': { description: Match result }
+  /acknowledgements:
+    get:
+      operationId: list_acknowledgements
+      summary: List 997 functional acknowledgements, drafted or sent
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [draft, sent] }
+      responses:
+        '200': { description: Acknowledgements }
+  /acknowledgements/{acknowledgementId}:
+    get:
+      operationId: get_acknowledgement
+      summary: Get one 997 with its raw X12 and parsed AK segments
+      parameters:
+        - name: acknowledgementId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Acknowledgement }
+  /acknowledgements/drafts:
+    post:
+      operationId: draft_997
+      summary: Draft a 997 functional acknowledgement for an inbound interchange (not sent yet)
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
             schema:
               type: object
+              required: [transactionId]
               properties:
-                status:
-                  type: string
-                  enum: [A, R]
-                  description: A = accepted, R = rejected
-                note:
-                  type: string
+                transactionId: { type: string, description: 'e.g. TX-850-101' }
+                status: { type: string, enum: [A, R, E], description: 'A accepted (default), R rejected, E accepted with errors' }
+                note: { type: string, description: Internal note for the approver }
       responses:
-        '201':
-          description: Acknowledgement sent
-  /acknowledgements:
-    get:
-      operationId: listAcknowledgements
-      summary: List 997 acknowledgements already sent
+        '201': { description: Draft created }
+  /acknowledgements/{acknowledgementId}/send:
+    post:
+      operationId: send_997
+      summary: Send a drafted 997 to the trading partner and mark the inbound interchange acknowledged
+      parameters:
+        - name: acknowledgementId
+          in: path
+          required: true
+          schema: { type: string }
       responses:
-        '200':
-          description: Acknowledgements
+        '200': { description: Sent }

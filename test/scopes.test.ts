@@ -47,7 +47,7 @@ describe('scopes', () => {
     const gateway = makeGateway();
     return gateway.init().then(() => {
       for (const t of gateway.tools()) expect(t.scope).toMatch(/^[a-z]+:[a-z]+$/);
-      expect(gateway.scopes()).toEqual(['approvals:read', 'credits:propose', 'credits:read', 'edi:acknowledge', 'edi:read', 'orders:propose', 'orders:read']);
+      expect(gateway.scopes()).toEqual(['approvals:read', 'credits:propose', 'credits:read', 'edi:draft', 'edi:read', 'edi:send', 'orders:propose', 'orders:read']);
     });
   });
 });

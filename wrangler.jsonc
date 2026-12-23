@@ -4,7 +4,7 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
-  "rules": [{ "type": "Text", "globs": ["**/*.yaml"], "fallthrough": true }],
+  "rules": [{ "type": "Text", "globs": ["**/*.yaml", "**/*.x12"], "fallthrough": true }],
   // Two KV namespaces: one the OAuth library owns, one for approvals + audit + mock state.
   // `wrangler dev` emulates both locally. For deployment, create them and paste the ids:
   //   npx wrangler kv namespace create OAUTH_KV

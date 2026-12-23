@@ -1,16 +1,23 @@
 /**
- * Mock X12 EDI feed: inbound 850 purchase orders and 810 invoices from trading
- * partners, exposed as reads, plus one write: send a 997 acknowledgement.
+ * Mock X12 EDI feed. Inbound 850 purchase orders, 810 invoices and 856 ship
+ * notices from trading partners (parsed from the fixtures in fixtures/edi),
+ * 997 acknowledgements both ways, and one exception tool that matches an
+ * invoice to its order and ship notice. Writes: draft a 997, then send it.
  */
 import { Hono } from 'hono';
+import po77810 from '../../fixtures/edi/850-northwind-po77810.x12';
+import asn55012 from '../../fixtures/edi/856-northwind-asn.x12';
+import inv90331 from '../../fixtures/edi/810-northwind-inv90331.x12';
+import po55021 from '../../fixtures/edi/850-contoso-po55021.x12';
 import type { Store } from '../store.js';
-import { build997, summarise } from './x12.js';
+import { matchInvoice } from './reconcile.js';
+import { build997, describeAckStatus, parseInterchange, summarise, type AckStatus, type Interchange } from './x12.js';
 
 interface Transaction {
   id: string;
-  type: '850' | '810';
-  partner: string;
-  controlNumber: string;
+  type: string; // 850, 810, 856
+  partner: string; // ISA06
+  interchangeControlNumber: string;
   receivedAt: string;
   status: 'received' | 'acknowledged';
   raw: string;
@@ -19,11 +26,14 @@ interface Transaction {
 interface Acknowledgement {
   id: string;
   type: '997';
+  status: 'draft' | 'sent';
+  ackStatus: AckStatus;
   forTransactionId: string;
-  status: 'A' | 'R';
+  partner: string;
   note?: string;
   raw: string;
   createdAt: string;
+  sentAt?: string;
 }
 
 interface EdiState {
@@ -34,101 +44,119 @@ interface EdiState {
 
 const STATE_KEY = 'mock:edi:state';
 
-const PO_850 =
-  'ISA*00*          *00*          *ZZ*NORTHWIND      *ZZ*GATEWAYDEMO    *261218*0930*U*00401*000000101*0*P*>~' +
-  'GS*PO*NORTHWIND*GATEWAYDEMO*20261218*0930*101*X*004010~' +
-  'ST*850*0001~' +
-  'BEG*00*SA*PO-77810**20261218~' +
-  'REF*DP*042~' +
-  'N1*ST*Northwind DC 3*92*DC3~' +
-  'PO1*1*40*EA*31.00**VP*WIDGET-A~' +
-  'PO1*2*200*EA*3.00**VP*GASKET-9~' +
-  'CTT*2~' +
-  'SE*8*0001~' +
-  'GE*1*101~' +
-  'IEA*1*000000101~';
+export const FIXTURES: Array<{ raw: string; receivedAt: string }> = [
+  { raw: po77810, receivedAt: '2026-12-18T09:30:00Z' },
+  { raw: asn55012, receivedAt: '2026-12-19T10:30:00Z' },
+  { raw: po55021, receivedAt: '2026-12-20T14:15:00Z' },
+  { raw: inv90331, receivedAt: '2026-12-22T08:00:00Z' },
+];
 
-const PO_850_B =
-  'ISA*00*          *00*          *ZZ*CONTOSO        *ZZ*GATEWAYDEMO    *261220*1415*U*00401*000000102*0*P*>~' +
-  'GS*PO*CONTOSO*GATEWAYDEMO*20261220*1415*102*X*004010~' +
-  'ST*850*0001~' +
-  'BEG*00*SA*PO-55021**20261220~' +
-  'N1*ST*Contoso Hub East*92*HE1~' +
-  'PO1*1*70*EA*8.00**VP*BRACKET-L~' +
-  'CTT*1~' +
-  'SE*6*0001~' +
-  'GE*1*102~' +
-  'IEA*1*000000102~';
+function fromFixture(raw: string, receivedAt: string): Transaction {
+  const ix = parseInterchange(raw);
+  const type = ix.groups[0]?.transactions[0]?.type ?? '000';
+  return { id: `TX-${type}-${Number(ix.controlNumber)}`, type, partner: ix.sender, interchangeControlNumber: ix.controlNumber, receivedAt, status: 'received', raw };
+}
 
-const INV_810 =
-  'ISA*00*          *00*          *ZZ*FABRIKAM       *ZZ*GATEWAYDEMO    *261222*0800*U*00401*000000201*0*P*>~' +
-  'GS*IN*FABRIKAM*GATEWAYDEMO*20261222*0800*201*X*004010~' +
-  'ST*810*0001~' +
-  'BIG*20261222*INV-90331*20261201*PO-61007~' +
-  'N1*RE*Fabrikam Foods~' +
-  'IT1*1*23*EA*100.00**VP*CRATE-XL~' +
-  'TDS*230000~' +
-  'CTT*1~' +
-  'SE*7*0001~' +
-  'GE*1*201~' +
-  'IEA*1*000000201~';
+function seed(): EdiState {
+  const transactions = FIXTURES.map((f) => fromFixture(f.raw, f.receivedAt));
+  // The ship notice was already acknowledged, so the 997 read tool has something to show from the start.
+  const asn = transactions.find((t) => t.type === '856')!;
+  asn.status = 'acknowledged';
+  const ack: Acknowledgement = {
+    id: 'ACK-997-5000',
+    type: '997',
+    status: 'sent',
+    ackStatus: 'A',
+    forTransactionId: asn.id,
+    partner: asn.partner,
+    raw: build997(parseInterchange(asn.raw), 'A', 5000, new Date('2026-12-19T11:00:00Z')),
+    createdAt: '2026-12-19T11:00:00Z',
+    sentAt: '2026-12-19T11:02:00Z',
+  };
+  return { transactions, acknowledgements: [ack], nextControl: 5001 };
+}
 
-const seed = (): EdiState => ({
-  nextControl: 5001,
-  transactions: [
-    { id: 'TX-850-101', type: '850', partner: 'NORTHWIND', controlNumber: '101', receivedAt: '2026-12-18T09:30:00Z', status: 'received', raw: PO_850 },
-    { id: 'TX-850-102', type: '850', partner: 'CONTOSO', controlNumber: '102', receivedAt: '2026-12-20T14:15:00Z', status: 'received', raw: PO_850_B },
-    { id: 'TX-810-201', type: '810', partner: 'FABRIKAM', controlNumber: '201', receivedAt: '2026-12-22T08:00:00Z', status: 'received', raw: INV_810 },
-  ],
-  acknowledgements: [],
-});
+const firstSet = (ix: Interchange) => ix.groups[0]?.transactions[0];
+const withoutRaw = ({ raw: _raw, ...rest }: Transaction) => rest;
+const summaryOf = (t: Transaction) => ({ transactionId: t.id, partner: t.partner, receivedAt: t.receivedAt, status: t.status, ...summarise(firstSet(parseInterchange(t.raw))!) });
 
 export function createMockEdi(store: Store) {
   const app = new Hono();
   const load = async (): Promise<EdiState> => (await store.get<EdiState>(STATE_KEY)) ?? seed();
   const save = (s: EdiState) => store.put(STATE_KEY, s);
-  const withoutRaw = ({ raw: _raw, ...rest }: Transaction) => rest;
+  const listType = (type: string) => async (c: { req: { query(n: string): string | undefined }; json: (b: unknown) => Response }) => {
+    const s = await load();
+    const partner = c.req.query('partner');
+    return c.json(s.transactions.filter((t) => t.type === type && (!partner || t.partner === partner)).map(summaryOf));
+  };
 
   app.get('/transactions', async (c) => {
     const s = await load();
-    const type = c.req.query('type');
-    const status = c.req.query('status');
-    return c.json(s.transactions.filter((t) => (!type || t.type === type) && (!status || t.status === status)).map(withoutRaw));
+    const { type, status, partner } = { type: c.req.query('type'), status: c.req.query('status'), partner: c.req.query('partner') };
+    return c.json(s.transactions.filter((t) => (!type || t.type === type) && (!status || t.status === status) && (!partner || t.partner === partner)).map(withoutRaw));
   });
 
   app.get('/transactions/:transactionId', async (c) => {
     const s = await load();
     const t = s.transactions.find((x) => x.id === c.req.param('transactionId'));
-    return t ? c.json({ ...t, parsed: summarise(t.raw) }) : c.json({ error: 'transaction not found' }, 404);
+    if (!t) return c.json({ error: 'transaction not found' }, 404);
+    const ix = parseInterchange(t.raw);
+    return c.json({ ...t, interchange: { ...ix, groups: undefined }, parsed: ix.groups.flatMap((g) => g.transactions.map(summarise)) });
   });
 
-  app.post('/transactions/:transactionId/acknowledge', async (c) => {
+  app.get('/purchase-orders', listType('850'));
+  app.get('/invoices', listType('810'));
+  app.get('/ship-notices', listType('856'));
+
+  app.get('/invoices/:invoiceNumber/mismatches', async (c) => {
     const s = await load();
-    const t = s.transactions.find((x) => x.id === c.req.param('transactionId'));
+    const summaries = s.transactions.map(summaryOf) as Array<Record<string, any>>;
+    const invoice = summaries.find((x) => x.transactionSet === '810' && x.invoiceNumber === c.req.param('invoiceNumber'));
+    if (!invoice) return c.json({ error: 'invoice not found' }, 404);
+    const po = summaries.find((x) => x.transactionSet === '850' && x.purchaseOrderNumber === invoice.purchaseOrderNumber);
+    const asn = summaries.find((x) => x.transactionSet === '856' && x.orders?.some((o: any) => o.purchaseOrderNumber === invoice.purchaseOrderNumber));
+    return c.json(matchInvoice(invoice as any, po as any, asn as any));
+  });
+
+  app.get('/acknowledgements', async (c) => {
+    const s = await load();
+    const status = c.req.query('status');
+    return c.json(s.acknowledgements.filter((a) => !status || a.status === status).map((a) => ({ ...a, summary: describeAckStatus(a.ackStatus) })));
+  });
+
+  app.get('/acknowledgements/:acknowledgementId', async (c) => {
+    const s = await load();
+    const a = s.acknowledgements.find((x) => x.id === c.req.param('acknowledgementId'));
+    return a ? c.json({ ...a, summary: describeAckStatus(a.ackStatus), parsed: summarise(firstSet(parseInterchange(a.raw))!) }) : c.json({ error: 'acknowledgement not found' }, 404);
+  });
+
+  app.post('/acknowledgements/drafts', async (c) => {
+    const s = await load();
+    const body = (await c.req.json().catch(() => ({}))) as { transactionId?: string; status?: AckStatus; note?: string };
+    const t = s.transactions.find((x) => x.id === body.transactionId);
     if (!t) return c.json({ error: 'transaction not found' }, 404);
     if (t.status === 'acknowledged') return c.json({ error: 'already acknowledged' }, 409);
-    const body = (await c.req.json().catch(() => ({}))) as { status?: 'A' | 'R'; note?: string };
     const status = body.status ?? 'A';
-    if (status !== 'A' && status !== 'R') return c.json({ error: 'status must be A (accepted) or R (rejected)' }, 400);
+    if (!['A', 'R', 'E'].includes(status)) return c.json({ error: 'status must be A (accepted), R (rejected) or E (accepted with errors)' }, 400);
+    if (s.acknowledgements.some((a) => a.forTransactionId === t.id && a.status === 'draft')) return c.json({ error: 'a draft already exists for this transaction' }, 409);
     const controlNumber = s.nextControl++;
-    const ack: Acknowledgement = {
-      id: `ACK-997-${controlNumber}`,
-      type: '997',
-      forTransactionId: t.id,
-      status,
-      note: body.note,
-      raw: build997(t.raw, status, controlNumber),
-      createdAt: new Date().toISOString(),
-    };
-    t.status = 'acknowledged';
+    const ack: Acknowledgement = { id: `ACK-997-${controlNumber}`, type: '997', status: 'draft', ackStatus: status, forTransactionId: t.id, partner: t.partner, note: body.note, raw: build997(parseInterchange(t.raw), status, controlNumber), createdAt: new Date().toISOString() };
     s.acknowledgements.push(ack);
     await save(s);
     return c.json(ack, 201);
   });
 
-  app.get('/acknowledgements', async (c) => {
+  app.post('/acknowledgements/:acknowledgementId/send', async (c) => {
     const s = await load();
-    return c.json(s.acknowledgements);
+    const a = s.acknowledgements.find((x) => x.id === c.req.param('acknowledgementId'));
+    if (!a) return c.json({ error: 'acknowledgement not found' }, 404);
+    if (a.status === 'sent') return c.json({ error: 'already sent' }, 409);
+    const t = s.transactions.find((x) => x.id === a.forTransactionId);
+    a.status = 'sent';
+    a.sentAt = new Date().toISOString();
+    if (t) t.status = 'acknowledged';
+    await save(s);
+    return c.json({ ...a, deliveredTo: `${a.partner} (mock AS2 endpoint)` });
   });
 
   return app;

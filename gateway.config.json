@@ -2,6 +2,23 @@
   "$comment": "One adapter per upstream system. scopes: operationId -> scope string. Unlisted operations fall back to defaultScopes, then <name>:read / <name>:write.",
   "adapters": [
     {
+      "name": "edi",
+      "spec": "specs/mock-edi.yaml",
+      "upstream": "mock://edi",
+      "scopes": {
+        "list_transactions": "edi:read",
+        "get_transaction": "edi:read",
+        "list_purchase_orders": "edi:read",
+        "list_invoices": "edi:read",
+        "list_ship_notices": "edi:read",
+        "find_invoice_mismatches": "edi:read",
+        "list_acknowledgements": "edi:read",
+        "get_acknowledgement": "edi:read",
+        "draft_997": "edi:draft",
+        "send_997": "edi:send"
+      }
+    },
+    {
       "name": "erp",
       "spec": "specs/mock-erp.yaml",
       "upstream": "mock://erp",
@@ -12,17 +29,6 @@
         "listCreditMemos": "credits:read",
         "getCreditMemo": "credits:read",
         "createCreditMemo": "credits:propose"
-      }
-    },
-    {
-      "name": "edi",
-      "spec": "specs/mock-edi.yaml",
-      "upstream": "mock://edi",
-      "scopes": {
-        "listTransactions": "edi:read",
-        "getTransaction": "edi:read",
-        "listAcknowledgements": "edi:read",
-        "acknowledgeTransaction": "edi:acknowledge"
       }
     }
   ]

@@ -45,7 +45,7 @@ describe('HTTP surface', () => {
     expect((await http('/audit')).status).toBe(401);
 
     const client = await mcpClient(http, { clientId: 'agent-http', scopes: ALL_SCOPES });
-    const proposed = await client.callTool({ name: 'edi_acknowledgeTransaction', arguments: { transactionId: 'TX-850-102' } });
+    const proposed = await client.callTool({ name: 'edi_draft_997', arguments: { body: { transactionId: 'TX-850-102' } } });
     const { approvalId } = JSON.parse((proposed.content as any)[0].text);
 
     const pending = (await (await http('/approvals?status=pending', { headers: approver })).json()) as unknown[];
@@ -72,6 +72,7 @@ describe('HTTP surface', () => {
     const { http } = harness();
     const body = (await (await http('/')).json()) as { mcp: string; tools: string[] };
     expect(body.mcp).toBe('http://localhost:8787/mcp');
-    expect(body.tools).toContain('erp_createCreditMemo [write, credits:propose]');
+    expect(body.tools[0]).toBe('edi_list_transactions [read, edi:read]');
+    expect(body.tools).toContain('edi_send_997 [write, edi:send]');
   });
 });

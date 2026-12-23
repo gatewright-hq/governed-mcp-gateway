@@ -18,7 +18,7 @@ export interface Preview {
   /** What kind of change this is, inferred from the HTTP method. */
   kind: 'create' | 'update' | 'delete' | 'action';
   request: { method: string; url: string; body?: unknown };
-  /** Current state of the resource, when a GET exists on the same path. */
+  /** Current state of the resource, when a GET exists on the same path (or the parent path of an action). */
   current?: unknown;
   /** Field-level diff for updates: only fields the body would change. */
   changes?: FieldChange[];
@@ -41,8 +41,10 @@ export async function buildPreview(
 
   const preview: Preview = { kind, request: { method: op.method, url: req.url, body } };
 
-  // If the spec has a GET on the exact same path, read the current state so the approver sees before/after.
-  const reader = allOps.find((o) => o.kind === 'read' && o.path === op.path);
+  // If the spec has a GET on the same path (or its parent, for /things/{id}/verb actions), read the current
+  // state so the approver sees what the change applies to.
+  const parentPath = op.path.replace(/\/[^/{}]+$/, '');
+  const reader = allOps.find((o) => o.kind === 'read' && o.path === op.path) ?? (kind === 'action' ? allOps.find((o) => o.kind === 'read' && o.path === parentPath) : undefined);
   if (reader) {
     try {
       const res = await upstream(buildRequest(baseUrl, reader, args));

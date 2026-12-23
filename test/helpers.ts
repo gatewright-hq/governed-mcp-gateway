@@ -6,7 +6,7 @@ import { Gateway, type Principal } from '../src/gateway.js';
 import { createMcpServer } from '../src/mcp.js';
 import { MemoryStore } from '../src/store.js';
 
-export const ALL_SCOPES = ['orders:read', 'orders:propose', 'credits:read', 'credits:propose', 'edi:read', 'edi:acknowledge', 'approvals:read'];
+export const ALL_SCOPES = ['orders:read', 'orders:propose', 'credits:read', 'credits:propose', 'edi:read', 'edi:draft', 'edi:send', 'approvals:read'];
 
 export function makeGateway(store = new MemoryStore()) {
   return new Gateway(config as unknown as GatewayConfig, store);

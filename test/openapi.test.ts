@@ -56,7 +56,8 @@ describe('spec to tools', () => {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name);
     expect(names).toContain('erp_listOrders');
-    expect(names).toContain('edi_acknowledgeTransaction');
+    expect(names).toContain('edi_draft_997');
+    expect(names).toContain('edi_find_invoice_mismatches');
     expect(names).toContain('approvals_get');
     const read = tools.find((t) => t.name === 'erp_getOrder')!;
     const write = tools.find((t) => t.name === 'erp_createCreditMemo')!;

@@ -8,7 +8,7 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/ensure-dev-vars.mjs && wrangler dev",
-    "dev:node": "esbuild src/dev-node.ts --bundle --platform=node --format=esm --packages=external --loader:.yaml=text --outfile=.dev/server.mjs --log-level=warning && node .dev/server.mjs",
+    "dev:node": "esbuild src/dev-node.ts --bundle --platform=node --format=esm --packages=external --loader:.yaml=text --loader:.x12=text --outfile=.dev/server.mjs --log-level=warning && node .dev/server.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "deploy": "wrangler deploy",

@@ -3,10 +3,10 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   plugins: [
     {
-      // Import *.yaml as text, matching wrangler's Text module rule.
-      name: 'yaml-as-text',
+      // Import *.yaml and *.x12 as text, matching wrangler's Text module rule.
+      name: 'text-modules',
       transform(code, id) {
-        if (id.endsWith('.yaml')) return { code: `export default ${JSON.stringify(code)};`, map: null };
+        if (id.endsWith('.yaml') || id.endsWith('.x12')) return { code: `export default ${JSON.stringify(code)};`, map: null };
       },
     },
   ],
